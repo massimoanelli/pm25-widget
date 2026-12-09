@@ -1,0 +1,29 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Signing key
+        run: echo "${{ secrets.KS_B64 }}" | base64 -d > $RUNNER_TEMP/ks.p12
+      - name: Build
+        env:
+          KS_FILE: ${{ runner.temp }}/ks.p12
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: gradle assembleRelease --no-daemon
+      - name: Publish release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk pm25-brescia.apk
+          gh release create "v1.0.${{ github.run_number }}" pm25-brescia.apk --title "PM2.5 Brescia widget 1.0.${{ github.run_number }}" --notes "Install pm25-brescia.apk on the phone." --latest
